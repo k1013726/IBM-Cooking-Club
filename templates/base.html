@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}烹飪社團{% endblock %}</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='style.css') }}"
+    />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-bar">
+        <a class="brand" href="{{ url_for('index') }}">🍳 公司烹飪社團</a>
+        <nav class="nav-links">
+          <a
+            href="{{ url_for('index') }}"
+            class="{% if request.endpoint == 'index' %}active{% endif %}"
+            >首頁</a
+          >
+          <a
+            href="{{ url_for('gallery') }}"
+            class="{% if request.endpoint == 'gallery' %}active{% endif %}"
+            >活動照片</a
+          >
+          <a
+            href="{{ url_for('tips') }}"
+            class="{% if request.endpoint == 'tips' %}active{% endif %}"
+            >烹飪小知識</a
+          >
+        </nav>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>公司烹飪社團｜一起做菜、一起分享美味</p>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,43 @@
+{% extends "base.html" %} {% block title %}首頁 | 烹飪社團{% endblock %} {%
+block content %}
+<section class="hero-card">
+  <p class="eyebrow">下次活動預告</p>
+  {% if next_event %}
+  <h2>{{ next_event.title }}</h2>
+  <ul class="event-meta">
+    <li><strong>時間：</strong>{{ next_event.date }}</li>
+    <li><strong>地點：</strong>{{ next_event.location }}</li>
+  </ul>
+  {% if next_event.notes %}
+  <p class="event-notes">{{ next_event.notes }}</p>
+  {% endif %} {% else %}
+  <h2>目前尚未排定下次活動</h2>
+  <p>敬請期待社團公告，也可以先逛逛上次活動照片與烹飪小知識！</p>
+  {% endif %}
+  <div class="hero-actions">
+    <a class="btn primary" href="{{ url_for('gallery') }}">查看上次活動照片</a>
+    <a class="btn secondary" href="{{ url_for('tips') }}">看更多烹飪小知識</a>
+  </div>
+</section>
+
+<section class="tips-section">
+  <div class="section-header">
+    <h2>最新烹飪小知識</h2>
+    <a href="{{ url_for('tips') }}">全部小知識 →</a>
+  </div>
+
+  {% if tips %}
+  <div class="card-grid">
+    {% for tip in tips %}
+    <article class="tip-card">
+      <span class="badge">{{ tip.category }}</span>
+      <h3>{{ tip.title }}</h3>
+      <p>{{ tip.content }}</p>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p>目前還沒有烹飪小知識，歡迎幹部補充。</p>
+  {% endif %}
+</section>
+{% endblock %}

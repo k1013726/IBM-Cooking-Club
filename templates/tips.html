@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}烹飪小知識 | 烹飪社團{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <h1>烹飪小知識</h1>
+  <p>備料技巧、火候掌握與食材保存重點整理。</p>
+</section>
+
+{% if tips %}
+  {% set categories = [] %}
+  {% for tip in tips %}
+    {% if tip.category and tip.category not in categories %}
+      {% set _ = categories.append(tip.category) %}
+    {% endif %}
+  {% endfor %}
+
+  {% if categories %}
+    <div class="filter-bar" role="group" aria-label="分類篩選">
+      <button type="button" class="filter-btn active" data-category="all">全部</button>
+      {% for cat in categories %}
+        <button type="button" class="filter-btn" data-category="{{ cat }}">{{ cat }}</button>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="card-grid" id="tips-grid">
+    {% for tip in tips %}
+      <article class="tip-card" data-category="{{ tip.category }}">
+        <span class="badge">{{ tip.category }}</span>
+        <h2>{{ tip.title }}</h2>
+        <p>{{ tip.content }}</p>
+      </article>
+    {% endfor %}
+  </div>
+
+  <script>
+    (function () {
+      const buttons = document.querySelectorAll(".filter-btn");
+      const cards = document.querySelectorAll("#tips-grid .tip-card");
+      buttons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const selected = btn.getAttribute("data-category");
+          buttons.forEach((b) => b.classList.toggle("active", b === btn));
+          cards.forEach((card) => {
+            const cat = card.getAttribute("data-category");
+            const show = selected === "all" || cat === selected;
+            card.style.display = show ? "" : "none";
+          });
+        });
+      });
+    })();
+  </script>
+{% else %}
+  <p class="empty-hint">目前還沒有烹飪小知識內容。</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,28 @@
+{
+  "next_event": {
+    "title": "義式手工麵與青醬實作",
+    "date": "2026-05-15 18:30",
+    "location": "公司 B1 交誼廚房",
+    "notes": "請自備圍裙與保鮮盒，食材由社團統一採買。"
+  },
+  "past_events": [
+    {
+      "event_title": "日式蛋包飯與味噌湯聚會",
+      "date": "2026-04-10",
+      "photos": [
+        {
+          "url": "https://example.com/photo1.jpg",
+          "caption": "大家一起煎蛋皮的瞬間"
+        }
+      ]
+    }
+  ],
+  "cooking_tips": [
+    {
+      "id": 1,
+      "title": "煮義大利麵為何要加鹽？",
+      "category": "基礎技巧",
+      "content": "水滾後每 1 公升水約加 10 克鹽（約 1% 濃度），能讓麵體從裡到外都有底味，比煮好後再調味更均勻。"
+    }
+  ]
+}
