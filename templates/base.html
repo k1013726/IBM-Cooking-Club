@@ -4,57 +4,33 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{% block title %}烹飪社團{% endblock %}</title>
-    <link
-      rel="stylesheet"
-      href="{{ url_for('static', filename='style.css') }}"
-    />
+    <link rel="stylesheet" href="./static/style.css" />
   </head>
   <body>
     <header class="site-header">
       <div class="container nav-bar">
-        <a class="brand" href="{{ url_for('index') }}">🍳 IBM KAO 烹飪社</a>
+        <a class="brand" href="./index.html">🍳 IBM KAO 烹飪社</a>
         <nav class="nav-links">
           <a
-            href="{{ url_for('index') }}"
-            class="{% if request.endpoint == 'index' %}active{% endif %}"
+            href="./index.html"
+            class="{% if page == 'index' %}active{% endif %}"
             >首頁</a
           >
           <a
-            href="{{ url_for('gallery') }}"
-            class="{% if request.endpoint == 'gallery' %}active{% endif %}"
+            href="./gallery.html"
+            class="{% if page == 'gallery' %}active{% endif %}"
             >活動照片</a
           >
           <a
-            href="{{ url_for('tips') }}"
-            class="{% if request.endpoint == 'tips' %}active{% endif %}"
+            href="./tips.html"
+            class="{% if page == 'tips' %}active{% endif %}"
             >烹飪小知識</a
           >
-          {% if g.admin_user %}
-          <a href="{{ url_for('admin_dashboard') }}">管理後台</a>
-          {% else %}
-          <a href="{{ url_for('admin_login') }}">管理者登入</a>
-          {% endif %}
         </nav>
       </div>
     </header>
 
     <main class="container main-content">
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-          <div class="flash-messages" role="status">
-            {% for category, message in messages %}
-              <p class="flash-message {{ category }}">{{ message }}</p>
-            {% endfor %}
-          </div>
-        {% endif %}
-      {% endwith %}
-      {% if g.admin_user %}
-      <form class="logout-form" action="{{ url_for('admin_logout') }}" method="post">
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
-        <span>已登入：{{ g.admin_user.username }}</span>
-        <button class="text-button" type="submit">登出</button>
-      </form>
-      {% endif %}
       {% block content %}{% endblock %}
     </main>
 

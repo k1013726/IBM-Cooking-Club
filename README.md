@@ -1,124 +1,60 @@
 # IBM 烹飪社團網站
 
-提供社團活動資訊、歷次活動照片與烹飪小知識的 Flask 網站。首頁顯示最新一篇活動 Markdown 及最新三則小知識；「活動照片」和「烹飪小知識」頁面則呈現歷次活動與完整內容。
+社團活動、歷次活動照片與烹飪小知識的純靜態網站。GitHub Actions 會在更新 `main` 分支時產生 HTML，並部署至 GitHub Pages。網站沒有登入、管理後台或伺服器資料庫；更新內容後提交並推送變更即可重新部署。
 
-## 功能
+## GitHub Pages 設定
 
-- 從 Markdown 檔顯示完整的下次活動內容
-- 將較舊的活動 Markdown 歸入歷次活動
-- 依活動分類顯示照片
-- 自動讀取本機活動資料夾中的照片
-- 瀏覽並依分類篩選烹飪小知識
-- 從 Google 試算表發布的 CSV 載入內容，或使用本機 JSON 資料
-- 以獨立管理者帳號登入後管理活動、小知識與照片
+1. 在 GitHub repository 開啟 **Settings → Pages**。
+2. 在 **Build and deployment → Source** 選擇 **GitHub Actions**。
+3. 推送到 `main`，或在 **Actions** 手動執行「Deploy static website to GitHub Pages」工作流程。
+4. 工作流程成功後，Pages 網址會顯示在 **Settings → Pages**。
 
-## 技術
+專案型 Pages 網址會包含 repository 名稱；網站使用相對路徑連結，無需另設 base path。
 
-- Python 3.9+
-- Flask 3.1
-- SQLite（管理者與網站內容）
-- Jinja2 範本
-- Gunicorn（部署用）
-- Pillow（驗證上傳的照片）
+## 本機預覽
 
-## 本機執行
-
-在專案根目錄執行：
+需要 Python 3.9 或更新版本：
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-$env:SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
-flask --app app init-db
-flask --app app create-admin
-python app.py
+python build_site.py
+python -m http.server 8000 --directory _site
 ```
 
-macOS 或 Linux 可用 `source .venv/bin/activate` 啟用虛擬環境。啟動後前往 <http://127.0.0.1:5000>。
+接著開啟 <http://127.0.0.1:8000>。macOS 或 Linux 可用 `source .venv/bin/activate` 啟用虛擬環境。
 
-`SECRET_KEY` 請使用隨機且保密的值。首次啟動前，`init-db` 會將現有活動 Markdown、小知識來源與活動照片匯入資料庫；小知識會使用目前設定的試算表 CSV（若未設定則使用本機 JSON）。若匯入試算表時網路連線失敗，請檢查 `SHEET_TIPS_CSV` 或改用備援 JSON 後再執行。`create-admin` 會互動式詢問管理者帳號與密碼，密碼至少 12 個字元，程式只保存密碼雜湊。每位管理者都可再執行一次此命令新增帳號。
+建置時會下載 `data/sheet_urls.json` 所指定的烹飪小知識 CSV；若下載失敗，建置會顯示錯誤並停止。沒有設定 CSV 網址時，會改用 `data/club_data.json`。
 
-macOS 或 Linux 的初次設定指令：
+## 更新內容
 
-```bash
-export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
-flask --app app init-db
-flask --app app create-admin
-python app.py
+- **活動資訊：** 將 UTF-8 Markdown 檔放在 `data/events/`。檔名以 `YYYYMMDD` 開頭，例如 `20260515-義式手工麵.md`。最新活動顯示於首頁，較舊活動列在活動照片頁。
+- **烹飪小知識：** 編輯已發布的 Google 試算表 CSV，或更新 `data/club_data.json`。CSV 欄位需為 `id`、`title`、`category`、`content`。
+- **活動照片：** 將照片放在 `static/images/events/YYYYMMDD 活動名稱/`，例如 `static/images/events/20260116 社課-微波巴斯克/`。網站支援 JPG、PNG、GIF、WebP 及 AVIF；HEIC 請先轉成 JPG。
+- **版面樣式：** 修改 `static/style.css`。
+
+每次把變更推送到 `main`，GitHub Actions 會重新建置並發布。
+
+## 本機測試
+
+```powershell
+python -m unittest discover -s tests
 ```
-
-直接執行 `app.py` 時，伺服器會使用 `PORT` 環境變數指定的連接埠，未設定時使用 `5000`。此啟動方式會開啟 Flask debug 模式；正式部署請使用 Gunicorn，例如：
-
-```bash
-gunicorn app:app
-```
-
-## 資料來源設定
-
-烹飪小知識的試算表 CSV 網址預設讀取 `data/sheet_urls.json`，也可用環境變數覆寫：
-
-| 環境變數 | 用途 |
-| --- | --- |
-| `SHEET_TIPS_CSV` | 烹飪小知識 CSV |
-
-未設定小知識 CSV 網址時，網站會使用 `data/club_data.json` 的小知識資料。試算表欄位如下：
-
-- 烹飪小知識：`id`、`title`、`category`、`content`
-
-CSV 欄位名稱需符合上述名稱。
-
-完成首次資料匯入後，活動、小知識及照片中繼資料皆以資料庫為準；管理介面對小知識的修改不會回寫 Google 試算表，試算表也不會再覆蓋網站內容。
-
-## 管理者後台與部署設定
-
-登入網址為 `/admin/login`。後台提供活動 Markdown、小知識及照片的新增、編輯與刪除；不提供公開註冊。使用 `flask --app app create-admin` 在伺服器上建立每位管理者的獨立帳號。密碼以 Werkzeug 安全雜湊保存，不可將明文密碼或 `SECRET_KEY` 寫入程式碼或提交至 Git。
-
-部署環境需設定：
-
-| 環境變數 | 用途 |
-| --- | --- |
-| `SECRET_KEY` | Flask session 簽章金鑰；請使用高熵隨機值並存放於平台 Secret Manager |
-| `DATABASE_PATH` | SQLite 資料庫路徑；預設為 `instance/club.sqlite3` |
-| `PHOTO_UPLOAD_DIR` | 上傳照片路徑；預設為 `instance/uploads/events` |
-| `SESSION_COOKIE_SECURE` | 正式 HTTPS 部署請設為 `true` |
-
-SQLite 資料庫與照片目錄必須位於持久化儲存空間，並定期一起備份。若部署主機的本機檔案系統是暫存的，請先配置持久化磁碟，或再改用託管資料庫與物件儲存；不能只依賴部署容器的本機目錄。部署時先安裝依賴，再執行一次 `flask --app app init-db` 匯入內容、執行 `flask --app app create-admin` 建立管理者，最後啟動 Gunicorn。
-
-## 活動 Markdown
-
-將活動 Markdown 檔放在 `data/events/`。檔名請以活動日期 `YYYYMMDD` 開頭，例如 `20260515-義式手工麵.md`；網站會依檔名日期由新到舊排序，最新一篇完整顯示在首頁，其餘篇目列在「活動照片」頁面的歷次活動內容中。檔案內容使用 UTF-8 編碼，並支援 Markdown 標題、清單、連結及表格。
-
-## 本機活動照片
-
-將每次活動的照片放在 `static/images/events/` 下，活動資料夾名稱格式為「`YYYYMMDD 活動名稱`」，例如：
-
-```text
-static/
-└── images/
-    └── events/
-        └── 20260116 社課-微波巴斯克/
-            ├── photo-01.jpg
-            └── photo-02.png
-```
-
-相簿只會以資料夾名稱顯示活動日期與名稱，並載入其中的 JPG、PNG、GIF、WebP 或 AVIF 圖片，不再從線上試算表讀取歷次活動資料。HEIC 圖片請先轉成 JPG，確保一般瀏覽器能顯示。部署網站時也需將這些圖片一併部署。
 
 ## 專案結構
 
 ```text
 .
-├── app.py                 # Flask 路由及資料載入
-├── db.py                  # SQLite 資料表與連線管理
-├── sheet_config.py        # 試算表網址設定
-├── requirements.txt       # Python 套件
-├── instance/              # 本機資料庫及上傳照片（不納入 Git）
+├── .github/workflows/pages.yml # GitHub Pages 建置與部署
+├── build_site.py               # 靜態網站產生器
+├── check_sheets.py             # Google 試算表 CSV 檢查工具
 ├── data/
-│   ├── club_data.json     # 本機備援資料
-│   ├── events/            # 依日期命名的活動 Markdown
-│   └── sheet_urls.json    # 烹飪小知識 CSV 網址
-├── templates/             # Jinja2 頁面範本
+│   ├── club_data.json          # 小知識本機備援資料
+│   ├── events/                 # 活動 Markdown
+│   └── sheet_urls.json         # 小知識 CSV 網址
+├── templates/                  # 靜態 HTML 頁面範本
 └── static/
-    ├── images/events/     # 依活動日期與名稱分類的照片
-    └── style.css          # 網站樣式
+    ├── images/events/          # 活動照片
+    └── style.css               # 網站樣式
 ```

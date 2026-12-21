@@ -6,7 +6,6 @@ from sheet_config import load_sheet_urls
 URLS = load_sheet_urls()
 
 EXPECTED_COLUMNS = {
-    "next_event": {"title", "date", "location", "notes"},
     "tips": {"id", "title", "category", "content"},
 }
 
