@@ -4,11 +4,14 @@ import json
 import os
 from pathlib import Path
 from urllib.request import Request, urlopen
+import markdown
 from flask import Flask, render_template
+from markupsafe import Markup
 from sheet_config import load_sheet_urls
 
 app = Flask(__name__)
 DATA_PATH = Path(__file__).parent / "data" / "club_data.json"
+NEXT_EVENT_PATH = Path(__file__).parent / "data" / "next_event.md"
 
 
 def load_club_data() -> dict:
@@ -92,7 +95,9 @@ def index():
     data = load_club_data()
     return render_template(
         "index.html",
-        next_event=data.get("next_event"),
+        next_event_content=Markup(
+            markdown.markdown(NEXT_EVENT_PATH.read_text(encoding="utf-8"))
+        ),
         tips=data.get("cooking_tips", [])[:3],
     )
 
