@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from urllib.request import Request, urlopen
 from flask import Flask, render_template
+from sheet_config import load_sheet_urls
 
 app = Flask(__name__)
 DATA_PATH = Path(__file__).parent / "data" / "club_data.json"
@@ -34,9 +35,10 @@ def load_from_fallback_json() -> dict:
 
 
 def load_club_data() -> dict:
-    next_url = os.environ.get("SHEET_NEXT_EVENT_CSV", "").strip()
-    past_url = os.environ.get("SHEET_PAST_EVENTS_CSV", "").strip()
-    tips_url = os.environ.get("SHEET_TIPS_CSV", "").strip()
+    sheet_urls = load_sheet_urls()
+    next_url = sheet_urls["next_event"]
+    past_url = sheet_urls["past_events"]
+    tips_url = sheet_urls["tips"]
 
     if not (next_url and past_url and tips_url):
         return load_from_fallback_json()
