@@ -1,5 +1,6 @@
 import io
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,10 +19,10 @@ class AdminTests(unittest.TestCase):
         self.root = Path(self.temp_dir.name)
         self.original_config = {
             key: app_module.app.config[key]
-            for key in ("DATABASE_PATH", "PHOTO_UPLOAD_DIR", "SECRET_KEY", "TESTING")
+            for key in ("DATABASE_URL", "PHOTO_UPLOAD_DIR", "SECRET_KEY", "TESTING")
         }
         app_module.app.config.update(
-            DATABASE_PATH=str(self.root / "club.sqlite3"),
+            DATABASE_URL=f"sqlite:///{(self.root / 'club.sqlite3').as_posix()}",
             PHOTO_UPLOAD_DIR=str(self.root / "uploads"),
             SECRET_KEY="test-secret",
             TESTING=True,
@@ -39,6 +40,9 @@ class AdminTests(unittest.TestCase):
         self.client = app_module.app.test_client()
 
     def tearDown(self):
+        cached_engine = app_module.app.extensions.pop("club_database_engine", None)
+        if cached_engine:
+            cached_engine[1].dispose()
         for key, value in self.original_config.items():
             app_module.app.config[key] = value
         self.temp_dir.cleanup()
@@ -298,6 +302,85 @@ class AdminTests(unittest.TestCase):
         repeat = runner.invoke(args=["init-db"])
         self.assertNotEqual(repeat.exit_code, 0)
         self.assertIn("不會覆寫現有資料", repeat.output)
+
+    def test_migrate_sqlite_copies_existing_content_and_admins(self):
+        source_path = self.root / "legacy.sqlite3"
+        source = sqlite3.connect(source_path)
+        source.executescript("""
+            CREATE TABLE admins (
+                id INTEGER PRIMARY KEY,
+                username TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE activities (
+                id INTEGER PRIMARY KEY,
+                title TEXT NOT NULL,
+                event_date TEXT NOT NULL,
+                content TEXT NOT NULL
+            );
+            CREATE TABLE tips (
+                id INTEGER PRIMARY KEY,
+                title TEXT NOT NULL,
+                category TEXT NOT NULL,
+                content TEXT NOT NULL
+            );
+            CREATE TABLE photo_albums (
+                id INTEGER PRIMARY KEY,
+                title TEXT NOT NULL,
+                event_date TEXT NOT NULL
+            );
+            CREATE TABLE photos (
+                id INTEGER PRIMARY KEY,
+                album_id INTEGER NOT NULL,
+                filename TEXT NOT NULL,
+                original_filename TEXT NOT NULL,
+                caption TEXT NOT NULL
+            );
+            CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        """)
+        source.execute(
+            "INSERT INTO admins VALUES (3, 'legacy', ?, '2026-01-01 00:00:00')",
+            (app_module.generate_password_hash("legacy-password"),),
+        )
+        source.execute(
+            "INSERT INTO activities VALUES (5, '舊活動', '2026-12-01', '舊內容')"
+        )
+        source.execute("INSERT INTO settings VALUES ('content_imported', '1')")
+        source.commit()
+        source.close()
+
+        with app_module.app.app_context():
+            target = database.get_db()
+            for table in (
+                "photos",
+                "photo_albums",
+                "tips",
+                "activities",
+                "admins",
+                "settings",
+            ):
+                target.execute(f"DELETE FROM {table}")
+            target.commit()
+
+        result = app_module.app.test_cli_runner().invoke(
+            args=["migrate-sqlite", "--source", str(source_path)]
+        )
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("已搬移 SQLite 資料", result.output)
+        self.assertIn("舊活動", self.client.get("/").get_data(as_text=True))
+        with app_module.app.app_context():
+            migrated_admin = database.get_db().execute(
+                "SELECT username, password_hash FROM admins WHERE id = ?",
+                (3,),
+            ).fetchone()
+        self.assertEqual(migrated_admin["username"], "legacy")
+        self.assertTrue(
+            app_module.check_password_hash(
+                migrated_admin["password_hash"],
+                "legacy-password",
+            )
+        )
 
     def _first_row_id(self, table):
         with app_module.app.app_context():
