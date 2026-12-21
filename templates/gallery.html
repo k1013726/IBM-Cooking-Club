@@ -1,5 +1,18 @@
 {% extends "base.html" %} {% block title %}活動照片 | 烹飪社團{% endblock %} {%
 block content %}
+{% macro photo_card(photo, event) %}
+<figure class="photo-card">
+  <img
+    src="{{ photo.url }}"
+    alt="{{ photo.caption or event.event_title }}"
+    loading="lazy"
+  />
+  {% if photo.caption %}
+  <figcaption>{{ photo.caption }}</figcaption>
+  {% endif %}
+</figure>
+{% endmacro %}
+
 <section class="page-header">
   <h1>上次活動照片</h1>
   <p>回顧社團歷次聚會與實作瞬間。</p>
@@ -14,19 +27,23 @@ block content %}
 
   {% if event.photos %}
   <div class="photo-grid">
-    {% for photo in event.photos %}
-    <figure class="photo-card">
-      <img
-        src="{{ photo.url }}"
-        alt="{{ photo.caption or event.event_title }}"
-        loading="lazy"
-      />
-      {% if photo.caption %}
-      <figcaption>{{ photo.caption }}</figcaption>
-      {% endif %}
-    </figure>
+    {% for photo in event.photos[:9] %}
+    {{ photo_card(photo, event) }}
     {% endfor %}
   </div>
+  {% if event.photos|length > 9 %}
+  <details class="photo-more">
+    <summary>
+      <span class="photo-more-closed">查看更多照片（{{ event.photos|length - 9 }}）</span>
+      <span class="photo-more-open">收合照片</span>
+    </summary>
+    <div class="photo-grid">
+      {% for photo in event.photos[9:] %}
+      {{ photo_card(photo, event) }}
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
   {% else %}
   <p class="empty-hint">這場活動目前尚未上傳照片。</p>
   {% endif %}
