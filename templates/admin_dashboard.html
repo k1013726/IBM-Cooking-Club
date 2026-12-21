@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}管理後台 | 烹飪社團{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <h1>管理後台</h1>
+  <p>管理活動內容、烹飪小知識及活動照片。</p>
+</section>
+
+{% if not content_ready %}
+<p class="flash-message error">
+  首次使用前，請在伺服器執行 <code>flask --app app init-db</code>，
+  將現有網站內容匯入資料庫。
+</p>
+{% endif %}
+
+<section class="admin-links">
+  <a class="admin-card" href="{{ url_for('admin_activities') }}">
+    <h2>活動內容</h2>
+    <p>新增、編輯或刪除活動與 Markdown 內容。</p>
+  </a>
+  <a class="admin-card" href="{{ url_for('admin_tips') }}">
+    <h2>烹飪小知識</h2>
+    <p>維護網站上的小知識與分類。</p>
+  </a>
+  <a class="admin-card" href="{{ url_for('admin_photos') }}">
+    <h2>活動照片</h2>
+    <p>上傳照片、調整活動資訊或刪除照片。</p>
+  </a>
+</section>
+
+<p class="admin-note">目前共有 {{ admin_count }} 個管理者帳號。新增帳號請使用伺服器上的 <code>flask --app app create-admin</code> 命令。</p>
+{% endblock %}

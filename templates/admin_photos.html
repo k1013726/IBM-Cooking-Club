@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}管理活動照片 | 烹飪社團{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <h1>活動照片</h1>
+  <p>支援 JPG、PNG、GIF、WebP；單次上傳總大小上限為 10 MB。</p>
+</section>
+
+<section class="form-card upload-card">
+  <h2>上傳照片</h2>
+  <form class="form-stack" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+    <label>
+      活動名稱
+      <input name="event_title" type="text" required maxlength="200" />
+    </label>
+    <label>
+      活動日期
+      <input name="event_date" type="date" required />
+    </label>
+    <label>
+      照片（可多選）
+      <input name="photos" type="file" accept=".jpg,.jpeg,.png,.gif,.webp" multiple required />
+    </label>
+    <button class="btn primary" type="submit">上傳照片</button>
+  </form>
+</section>
+
+{% for album in albums %}
+<section class="event-block">
+  <div class="event-block-header">
+    <h2>{{ album.title }}</h2>
+    <span class="event-date">{{ album.event_date }}</span>
+  </div>
+  {% if photos_by_album[album.id] %}
+  <div class="admin-photo-grid">
+    {% for photo in photos_by_album[album.id] %}
+    <article class="admin-photo-card">
+      <img src="{{ url_for('uploaded_photo', filename=photo.filename) }}" alt="{{ photo.caption or album.title }}" />
+      <p>{{ photo.caption or photo.original_filename }}</p>
+      <div class="admin-actions">
+        <a class="btn secondary" href="{{ url_for('edit_photo', photo_id=photo.id) }}">編輯</a>
+        <form method="post" action="{{ url_for('delete_photo', photo_id=photo.id) }}" onsubmit="return confirm('確定刪除此照片？');">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+          <button class="btn danger" type="submit">刪除</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty-hint">此相簿目前沒有照片。</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

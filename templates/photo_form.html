@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}編輯照片 | 烹飪社團{% endblock %}
+
+{% block content %}
+<section class="form-card">
+  <h1>編輯照片資訊</h1>
+  <img class="photo-edit-preview" src="{{ url_for('uploaded_photo', filename=photo.filename) }}" alt="{{ photo.caption or photo.original_filename }}" />
+  <form class="form-stack" method="post">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+    <label>
+      活動名稱
+      <input name="event_title" type="text" required maxlength="200" value="{{ request.form.get('event_title', photo.title) }}" />
+    </label>
+    <label>
+      活動日期
+      <input name="event_date" type="date" required value="{{ request.form.get('event_date', photo.event_date) }}" />
+    </label>
+    <label>
+      照片說明
+      <input name="caption" type="text" maxlength="200" value="{{ request.form.get('caption', photo.caption) }}" />
+    </label>
+    <div class="admin-actions">
+      <button class="btn primary" type="submit">儲存</button>
+      <a class="btn secondary" href="{{ url_for('admin_photos') }}">取消</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

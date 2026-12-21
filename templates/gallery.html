@@ -27,18 +27,18 @@ block content %}
 
   {% if event.photos %}
   <div class="photo-grid">
-    {% for photo in event.photos[:9] %}
+    {% for photo in event.photos[:10] %}
     {{ photo_card(photo, event) }}
     {% endfor %}
   </div>
-  {% if event.photos|length > 9 %}
+  {% if event.photos|length > 10 %}
   <details class="photo-more">
     <summary>
-      <span class="photo-more-closed">查看更多照片（{{ event.photos|length - 9 }}）</span>
+      <span class="photo-more-closed">查看更多照片（{{ event.photos|length - 10 }}）</span>
       <span class="photo-more-open">收合照片</span>
     </summary>
     <div class="photo-grid">
-      {% for photo in event.photos[9:] %}
+      {% for photo in event.photos[10:] %}
       {{ photo_card(photo, event) }}
       {% endfor %}
     </div>
@@ -48,6 +48,27 @@ block content %}
   <p class="empty-hint">這場活動目前尚未上傳照片。</p>
   {% endif %}
 </section>
-{% endfor %} {% else %}
+{% endfor %} {% endif %}
+
+{% if past_markdown_events %}
+<section class="markdown-archive">
+  <div class="section-header">
+    <h2>歷次活動內容</h2>
+  </div>
+  {% for event in past_markdown_events %}
+  <article class="event-block">
+    <div class="event-block-header">
+      <h3>{{ event.title }}</h3>
+      {% if event.date %}
+      <span class="event-date">{{ event.date }}</span>
+      {% endif %}
+    </div>
+    <div class="markdown-content">{{ event.content_html }}</div>
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if not past_events and not past_markdown_events %}
 <p class="empty-hint">目前還沒有歷次活動照片紀錄。</p>
 {% endif %} {% endblock %}

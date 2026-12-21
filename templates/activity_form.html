@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "編輯活動" if activity else "新增活動" }} | 烹飪社團{% endblock %}
+
+{% block content %}
+<section class="form-card">
+  <h1>{{ "編輯活動" if activity else "新增活動" }}</h1>
+  <form class="form-stack" method="post">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+    <label>
+      活動名稱
+      <input name="title" type="text" required maxlength="200" value="{{ request.form.get('title', activity.title if activity else '') }}" />
+    </label>
+    <label>
+      活動日期
+      <input name="event_date" type="date" value="{{ request.form.get('event_date', activity.event_date if activity else '') }}" />
+    </label>
+    <label>
+      活動內容（Markdown）
+      <textarea name="content" rows="16" required>{{ request.form.get('content', activity.content if activity else '') }}</textarea>
+    </label>
+    <div class="admin-actions">
+      <button class="btn primary" type="submit">儲存</button>
+      <a class="btn secondary" href="{{ url_for('admin_activities') }}">取消</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

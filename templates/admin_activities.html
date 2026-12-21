@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}管理活動 | 烹飪社團{% endblock %}
+
+{% block content %}
+<section class="page-header admin-page-heading">
+  <div>
+    <h1>活動內容</h1>
+    <p>內容支援 Markdown 格式。</p>
+  </div>
+  <a class="btn primary" href="{{ url_for('new_activity') }}">新增活動</a>
+</section>
+
+{% if activities %}
+<div class="admin-list">
+  {% for activity in activities %}
+  <article class="admin-list-item">
+    <div>
+      <h2>{{ activity.title }}</h2>
+      <p>{{ activity.event_date or "未設定日期" }}</p>
+    </div>
+    <div class="admin-actions">
+      <a class="btn secondary" href="{{ url_for('edit_activity', activity_id=activity.id) }}">編輯</a>
+      <form method="post" action="{{ url_for('delete_activity', activity_id=activity.id) }}" onsubmit="return confirm('確定刪除此活動？');">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+        <button class="btn danger" type="submit">刪除</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<p class="empty-hint">目前沒有活動內容。</p>
+{% endif %}
+{% endblock %}

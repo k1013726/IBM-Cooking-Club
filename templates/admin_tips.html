@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}管理小知識 | 烹飪社團{% endblock %}
+
+{% block content %}
+<section class="page-header admin-page-heading">
+  <div>
+    <h1>烹飪小知識</h1>
+    <p>變更會儲存至網站資料庫，不會寫回 Google 試算表。</p>
+  </div>
+  <a class="btn primary" href="{{ url_for('new_tip') }}">新增小知識</a>
+</section>
+
+{% if tips %}
+<div class="admin-list">
+  {% for tip in tips %}
+  <article class="admin-list-item">
+    <div>
+      <h2>{{ tip.title }}</h2>
+      <p>{{ tip.category }}</p>
+    </div>
+    <div class="admin-actions">
+      <a class="btn secondary" href="{{ url_for('edit_tip', tip_id=tip.id) }}">編輯</a>
+      <form method="post" action="{{ url_for('delete_tip', tip_id=tip.id) }}" onsubmit="return confirm('確定刪除此小知識？');">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+        <button class="btn danger" type="submit">刪除</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<p class="empty-hint">目前沒有烹飪小知識。</p>
+{% endif %}
+{% endblock %}

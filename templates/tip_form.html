@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "編輯小知識" if tip else "新增小知識" }} | 烹飪社團{% endblock %}
+
+{% block content %}
+<section class="form-card">
+  <h1>{{ "編輯小知識" if tip else "新增小知識" }}</h1>
+  <form class="form-stack" method="post">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+    <label>
+      標題
+      <input name="title" type="text" required maxlength="200" value="{{ request.form.get('title', tip.title if tip else '') }}" />
+    </label>
+    <label>
+      分類
+      <input name="category" type="text" maxlength="100" value="{{ request.form.get('category', tip.category if tip else '') }}" />
+    </label>
+    <label>
+      內容
+      <textarea name="content" rows="8" required>{{ request.form.get('content', tip.content if tip else '') }}</textarea>
+    </label>
+    <div class="admin-actions">
+      <button class="btn primary" type="submit">儲存</button>
+      <a class="btn secondary" href="{{ url_for('admin_tips') }}">取消</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

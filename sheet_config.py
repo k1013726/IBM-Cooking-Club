@@ -4,7 +4,6 @@ from pathlib import Path
 
 CONFIG_PATH = Path(__file__).parent / "data" / "sheet_urls.json"
 ENVIRONMENT_VARIABLES = {
-    "next_event": "SHEET_NEXT_EVENT_CSV",
     "tips": "SHEET_TIPS_CSV",
 }
 

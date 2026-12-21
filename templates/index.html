@@ -4,13 +4,11 @@ block content %}
   <p class="eyebrow">下次活動預告</p>
   {% if next_event %}
   <h2>{{ next_event.title }}</h2>
-  <ul class="event-meta">
-    <li><strong>時間：</strong>{{ next_event.date }}</li>
-    <li><strong>地點：</strong>{{ next_event.location }}</li>
-  </ul>
-  {% if next_event.notes %}
-  <p class="event-notes">{{ next_event.notes }}</p>
-  {% endif %} {% else %}
+  {% if next_event.date %}
+  <p class="event-date">{{ next_event.date }}</p>
+  {% endif %}
+  <div class="markdown-content">{{ next_event.content_html }}</div>
+  {% else %}
   <h2>目前尚未排定下次活動</h2>
   <p>敬請期待社團公告，也可以先逛逛上次活動照片與烹飪小知識！</p>
   {% endif %}
