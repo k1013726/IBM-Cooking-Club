@@ -7,7 +7,6 @@ URLS = load_sheet_urls()
 
 EXPECTED_COLUMNS = {
     "next_event": {"title", "date", "location", "notes"},
-    "past_events": {"event_title", "date", "photo_url", "caption"},
     "tips": {"id", "title", "category", "content"},
 }
 

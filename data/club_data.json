@@ -5,18 +5,6 @@
     "location": "公司 B1 交誼廚房",
     "notes": "請自備圍裙與保鮮盒，食材由社團統一採買。"
   },
-  "past_events": [
-    {
-      "event_title": "日式蛋包飯與味噌湯聚會",
-      "date": "2026-04-10",
-      "photos": [
-        {
-          "url": "https://example.com/photo1.jpg",
-          "caption": "大家一起煎蛋皮的瞬間"
-        }
-      ]
-    }
-  ],
   "cooking_tips": [
     {
       "id": 1,

@@ -255,6 +255,65 @@ body {
   gap: 16px;
 }
 
+.photo-more {
+  margin-top: 16px;
+}
+
+.photo-more summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.photo-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.photo-more summary::after {
+  content: "+";
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.photo-more[open] summary::after {
+  content: "\2212";
+}
+
+.photo-more summary:hover {
+  border-color: var(--accent);
+  background: #fff1e6;
+}
+
+.photo-more summary:focus-visible {
+  outline: 3px solid rgb(217 107 39 / 30%);
+  outline-offset: 3px;
+}
+
+.photo-more-open,
+.photo-more[open] .photo-more-closed {
+  display: none;
+}
+
+.photo-more[open] .photo-more-open {
+  display: inline;
+}
+
+.photo-more[open] .photo-grid {
+  margin-top: 16px;
+}
+
 .photo-card {
   margin: 0;
   border: 1px solid var(--border);

@@ -2,19 +2,18 @@ import csv
 import io
 import json
 import os
+import re
+from datetime import datetime
 from pathlib import Path
 from urllib.request import Request, urlopen
-from flask import Flask, render_template
+from flask import Flask, render_template, url_for
 from sheet_config import load_sheet_urls
 
 app = Flask(__name__)
 DATA_PATH = Path(__file__).parent / "data" / "club_data.json"
-
-
-def load_club_data() -> dict:
-    with DATA_PATH.open("r", encoding="utf-8") as f:
-        return json.load(f)
-
+STATIC_PATH = Path(app.static_folder)
+EVENT_PHOTOS_PATH = STATIC_PATH / "images" / "events"
+IMAGE_EXTENSIONS = {".avif", ".gif", ".jpeg", ".jpg", ".png", ".webp"}
 
 
 def fetch_csv_rows(csv_url: str) -> list[dict[str, str]]:
@@ -29,6 +28,55 @@ def fetch_csv_rows(csv_url: str) -> list[dict[str, str]]:
     ]
 
 
+def load_local_event_photos() -> list[dict]:
+    if not EVENT_PHOTOS_PATH.exists():
+        return []
+
+    events = []
+    for event_dir in sorted(
+        EVENT_PHOTOS_PATH.iterdir(),
+        key=lambda path: path.name.casefold(),
+    ):
+        if not event_dir.is_dir():
+            continue
+
+        match = re.fullmatch(r"(\d{8})\s+(\S.*)", event_dir.name)
+        if not match:
+            app.logger.warning(
+                "Ignoring event photo folder with unexpected name: %s",
+                event_dir.name,
+            )
+            continue
+
+        try:
+            event_date = datetime.strptime(match.group(1), "%Y%m%d").date().isoformat()
+        except ValueError as error:
+            app.logger.warning(
+                "Ignoring event photo folder with invalid date %s: %s",
+                event_dir.name,
+                error,
+            )
+            continue
+
+        photos = []
+        for image_path in sorted(event_dir.iterdir(), key=lambda path: path.name.casefold()):
+            if not image_path.is_file() or image_path.suffix.lower() not in IMAGE_EXTENSIONS:
+                continue
+            relative_path = image_path.relative_to(STATIC_PATH).as_posix()
+            photos.append({
+                "url": url_for("static", filename=relative_path),
+                "caption": "",
+            })
+
+        events.append({
+            "event_title": match.group(2).strip(),
+            "date": event_date,
+            "photos": photos,
+        })
+
+    return sorted(events, key=lambda event: event["date"], reverse=True)
+
+
 def load_from_fallback_json() -> dict:
     with DATA_PATH.open("r", encoding="utf-8") as f:
         return json.load(f)
@@ -37,35 +85,13 @@ def load_from_fallback_json() -> dict:
 def load_club_data() -> dict:
     sheet_urls = load_sheet_urls()
     next_url = sheet_urls["next_event"]
-    past_url = sheet_urls["past_events"]
     tips_url = sheet_urls["tips"]
 
-    if not (next_url and past_url and tips_url):
+    if not (next_url and tips_url):
         return load_from_fallback_json()
 
     next_rows = fetch_csv_rows(next_url)
     next_event = next_rows[0] if next_rows else None
-
-    grouped_events: dict[tuple[str, str], dict] = {}
-    for row in fetch_csv_rows(past_url):
-        title = row.get("event_title", "")
-        date = row.get("date", "")
-        photo_url = row.get("photo_url", "")
-        caption = row.get("caption", "")
-        if not title and not photo_url:
-            continue
-        key = (title, date)
-        if key not in grouped_events:
-            grouped_events[key] = {
-                "event_title": title,
-                "date": date,
-                "photos": [],
-            }
-        if photo_url:
-            grouped_events[key]["photos"].append({
-                "url": photo_url,
-                "caption": caption,
-            })
 
     tips = []
     for idx, row in enumerate(fetch_csv_rows(tips_url), start=1):
@@ -82,7 +108,6 @@ def load_club_data() -> dict:
 
     return {
         "next_event": next_event,
-        "past_events": list(grouped_events.values()),
         "cooking_tips": tips,
     }
 
@@ -99,8 +124,10 @@ def index():
 
 @app.route("/gallery")
 def gallery():
-    data = load_club_data()
-    return render_template("gallery.html", past_events=data.get("past_events", []))
+    return render_template(
+        "gallery.html",
+        past_events=load_local_event_photos(),
+    )
 
 
 @app.route("/tips")
