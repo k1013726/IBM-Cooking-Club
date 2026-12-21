@@ -16,8 +16,7 @@
 
 - Python 3.9+
 - Flask 3.1
-- PostgreSQL（正式部署的管理者與網站內容資料庫）
-- SQLite（本機開發預設，可透過 `DATABASE_URL` 切換資料庫）
+- SQLite（管理者與網站內容）
 - Jinja2 範本
 - Gunicorn（部署用）
 - Pillow（驗證上傳的照片）
@@ -69,7 +68,7 @@ gunicorn app:app
 
 CSV 欄位名稱需符合上述名稱。
 
-完成首次資料匯入後，活動、小知識及照片中繼資料皆以資料庫為準；管理介面對小知識的修改不會回寫 Google 試算表，試算表也不會再覆蓋網站內容。本機若未設定 `DATABASE_URL`，預設使用 `instance/club.sqlite3`；設定 PostgreSQL 連線字串即可改用 PostgreSQL。
+完成首次資料匯入後，活動、小知識及照片中繼資料皆以資料庫為準；管理介面對小知識的修改不會回寫 Google 試算表，試算表也不會再覆蓋網站內容。
 
 ## 管理者後台與部署設定
 
@@ -80,14 +79,11 @@ CSV 欄位名稱需符合上述名稱。
 | 環境變數 | 用途 |
 | --- | --- |
 | `SECRET_KEY` | Flask session 簽章金鑰；請使用高熵隨機值並存放於平台 Secret Manager |
-| `DATABASE_URL` | PostgreSQL 連線字串；Render 請使用同一個 Render PostgreSQL 的 Internal Database URL |
-| `PHOTO_UPLOAD_DIR` | 上傳照片路徑；Render 範例為 `/var/data/uploads/events` |
+| `DATABASE_PATH` | SQLite 資料庫路徑；預設為 `instance/club.sqlite3` |
+| `PHOTO_UPLOAD_DIR` | 上傳照片路徑；預設為 `instance/uploads/events` |
 | `SESSION_COOKIE_SECURE` | 正式 HTTPS 部署請設為 `true` |
-| `LEGACY_SQLITE_PATH` | 選填；舊 SQLite 資料庫路徑，僅供搬移時使用 |
 
-Render 建議使用託管 PostgreSQL 儲存資料，並為上傳照片掛載持久化磁碟（例如掛載 `/var/data`，設定 `PHOTO_UPLOAD_DIR=/var/data/uploads/events`）。只有照片檔案需要磁碟持久化；資料庫由 PostgreSQL 管理。此專案目前以單一 Web Service 使用 SQLite 或 PostgreSQL，不建議多個服務副本共用本機 SQLite。
-
-第一次建立新 PostgreSQL 資料庫時，執行 `flask --app app init-db` 匯入網站目前的檔案／試算表內容，再執行 `flask --app app create-admin`。若要從舊 SQLite 搬移已建立的管理者與管理資料，請先把舊資料庫檔案和上傳照片放到新服務可讀取的位置，將 `DATABASE_URL` 設為 PostgreSQL 連線字串，再執行 `flask --app app migrate-sqlite --source <舊 SQLite 檔案路徑>`；此命令要求目標 PostgreSQL 尚未有資料，且只搬資料庫內容，不會複製照片檔案。部署時最後使用 Gunicorn 啟動服務。
+SQLite 資料庫與照片目錄必須位於持久化儲存空間，並定期一起備份。若部署主機的本機檔案系統是暫存的，請先配置持久化磁碟，或再改用託管資料庫與物件儲存；不能只依賴部署容器的本機目錄。部署時先安裝依賴，再執行一次 `flask --app app init-db` 匯入內容、執行 `flask --app app create-admin` 建立管理者，最後啟動 Gunicorn。
 
 ## 活動 Markdown
 
@@ -113,10 +109,10 @@ static/
 ```text
 .
 ├── app.py                 # Flask 路由及資料載入
-├── db.py                  # PostgreSQL／SQLite 資料表與連線管理
+├── db.py                  # SQLite 資料表與連線管理
 ├── sheet_config.py        # 試算表網址設定
 ├── requirements.txt       # Python 套件
-├── instance/              # 本機 SQLite 資料庫及上傳照片（不納入 Git）
+├── instance/              # 本機資料庫及上傳照片（不納入 Git）
 ├── data/
 │   ├── club_data.json     # 本機備援資料
 │   ├── events/            # 依日期命名的活動 Markdown

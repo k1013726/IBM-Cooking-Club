@@ -24,10 +24,9 @@ class EventMarkdownTests(unittest.TestCase):
         self.temp_dir.cleanup()
 
     def test_homepage_renders_latest_markdown_content(self):
-        with patch.object(app_module.database, "content_is_imported", return_value=False):
-            with patch.object(app_module, "EVENT_MARKDOWN_PATH", self.events_path):
-                with patch.object(app_module, "load_club_data", return_value={}):
-                    response = self.client.get("/")
+        with patch.object(app_module, "EVENT_MARKDOWN_PATH", self.events_path):
+            with patch.object(app_module, "load_club_data", return_value={}):
+                response = self.client.get("/")
 
         page = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 200)
@@ -36,10 +35,9 @@ class EventMarkdownTests(unittest.TestCase):
         self.assertNotIn("過往活動", page)
 
     def test_gallery_lists_older_markdown_as_past_activity(self):
-        with patch.object(app_module.database, "content_is_imported", return_value=False):
-            with patch.object(app_module, "EVENT_MARKDOWN_PATH", self.events_path):
-                with patch.object(app_module, "load_local_event_photos", return_value=[]):
-                    response = self.client.get("/gallery")
+        with patch.object(app_module, "EVENT_MARKDOWN_PATH", self.events_path):
+            with patch.object(app_module, "load_local_event_photos", return_value=[]):
+                response = self.client.get("/gallery")
 
         page = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 200)

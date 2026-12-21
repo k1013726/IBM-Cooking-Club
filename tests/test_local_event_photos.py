@@ -20,11 +20,10 @@ class LocalEventPhotosTests(unittest.TestCase):
         self.temp_dir.cleanup()
 
     def test_gallery_uses_local_folder_without_loading_online_data(self):
-        with patch.object(app_module.database, "content_is_imported", return_value=False):
-            with patch.object(app_module, "EVENT_PHOTOS_PATH", self.event_photos_path):
-                with patch.object(app_module, "load_club_data") as load_online_data:
-                    response = self.client.get("/gallery")
-                    load_online_data.assert_not_called()
+        with patch.object(app_module, "EVENT_PHOTOS_PATH", self.event_photos_path):
+            with patch.object(app_module, "load_club_data") as load_online_data:
+                response = self.client.get("/gallery")
+                load_online_data.assert_not_called()
 
         self.assertEqual(response.status_code, 200)
         page = response.get_data(as_text=True)
@@ -39,9 +38,8 @@ class LocalEventPhotosTests(unittest.TestCase):
         for index in range(1, 12):
             (event_dir / f"photo-{index:02}.jpg").write_bytes(b"image")
 
-        with patch.object(app_module.database, "content_is_imported", return_value=False):
-            with patch.object(app_module, "EVENT_PHOTOS_PATH", self.event_photos_path):
-                response = self.client.get("/gallery")
+        with patch.object(app_module, "EVENT_PHOTOS_PATH", self.event_photos_path):
+            response = self.client.get("/gallery")
 
         page = response.get_data(as_text=True)
         initial_photos, expanded_photos = page.split(

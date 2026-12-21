@@ -28,14 +28,12 @@ from flask import (
 import markdown
 from markupsafe import Markup
 from PIL import Image, UnidentifiedImageError
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 import db as database
 from sheet_config import load_sheet_urls
 
 app = Flask(__name__)
-DEFAULT_SQLITE_PATH = Path(app.instance_path) / "club.sqlite3"
 DATA_PATH = Path(__file__).parent / "data" / "club_data.json"
 EVENT_MARKDOWN_PATH = Path(__file__).parent / "data" / "events"
 STATIC_PATH = Path(app.static_folder)
@@ -44,11 +42,10 @@ IMAGE_EXTENSIONS = {".avif", ".gif", ".jpeg", ".jpg", ".png", ".webp"}
 UPLOAD_EXTENSIONS = {".gif", ".jpeg", ".jpg", ".png", ".webp"}
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY"),
-    DATABASE_URL=os.environ.get(
-        "DATABASE_URL",
-        f"sqlite:///{DEFAULT_SQLITE_PATH.as_posix()}",
+    DATABASE_PATH=os.environ.get(
+        "DATABASE_PATH",
+        str(Path(app.instance_path) / "club.sqlite3"),
     ),
-    LEGACY_SQLITE_PATH=os.environ.get("LEGACY_SQLITE_PATH", str(DEFAULT_SQLITE_PATH)),
     PHOTO_UPLOAD_DIR=os.environ.get(
         "PHOTO_UPLOAD_DIR",
         str(Path(app.instance_path) / "uploads" / "events"),
@@ -119,7 +116,7 @@ def load_local_event_photos() -> list[dict]:
         db = database.get_db()
         albums = db.execute(
             "SELECT id, title, event_date FROM photo_albums "
-            "ORDER BY event_date DESC, LOWER(title)"
+            "ORDER BY event_date DESC, title COLLATE NOCASE"
         ).fetchall()
         return [
             {
@@ -192,7 +189,7 @@ def load_markdown_events() -> list[dict]:
     if database.content_is_imported():
         rows = database.get_db().execute(
             "SELECT title, event_date, content FROM activities "
-            "ORDER BY event_date DESC, LOWER(title)"
+            "ORDER BY event_date DESC, title COLLATE NOCASE"
         ).fetchall()
         return [
             {
@@ -357,8 +354,7 @@ def admin_login():
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         admin = database.get_db().execute(
-            "SELECT id, username, password_hash FROM admins "
-            "WHERE LOWER(username) = LOWER(?)",
+            "SELECT id, username, password_hash FROM admins WHERE username = ?",
             (username,),
         ).fetchone()
         if admin is None or not check_password_hash(admin["password_hash"], password):
@@ -412,7 +408,7 @@ def admin_activities():
         return redirect(url_for("admin_dashboard"))
     activities = database.get_db().execute(
         "SELECT id, title, event_date FROM activities "
-        "ORDER BY event_date DESC, LOWER(title)"
+        "ORDER BY event_date DESC, title COLLATE NOCASE"
     ).fetchall()
     return render_template("admin_activities.html", activities=activities)
 
@@ -638,10 +634,9 @@ def admin_photos():
                     ).fetchone()
                     if album is None:
                         album_id = db.execute(
-                            "INSERT INTO photo_albums (title, event_date) VALUES (?, ?) "
-                            "RETURNING id",
+                            "INSERT INTO photo_albums (title, event_date) VALUES (?, ?)",
                             (title, event_date),
-                        ).fetchone()["id"]
+                        ).lastrowid
                     else:
                         album_id = album["id"]
 
@@ -655,7 +650,7 @@ def admin_photos():
                             "(album_id, filename, original_filename) VALUES (?, ?, ?)",
                             (album_id, filename, secure_filename(upload.filename)),
                         )
-            except (OSError, SQLAlchemyError):
+            except (OSError, sqlite3.Error):
                 for saved_path in saved_paths:
                     saved_path.unlink(missing_ok=True)
                 raise
@@ -664,7 +659,7 @@ def admin_photos():
 
     albums = database.get_db().execute(
         "SELECT id, title, event_date FROM photo_albums "
-        "ORDER BY event_date DESC, LOWER(title)"
+        "ORDER BY event_date DESC, title COLLATE NOCASE"
     ).fetchall()
     photos_by_album = {
         album["id"]: database.get_db().execute(
@@ -812,12 +807,10 @@ def init_db_command():
     completed = False
     try:
         with db:
-            if activities:
-                db.executemany(
-                    "INSERT INTO activities (title, event_date, content) "
-                    "VALUES (?, ?, ?)",
-                    activities,
-                )
+            db.executemany(
+                "INSERT INTO activities (title, event_date, content) VALUES (?, ?, ?)",
+                activities,
+            )
             for tip in tips:
                 tip_id = tip.get("id")
                 if not isinstance(tip_id, int) or tip_id < 1:
@@ -852,10 +845,9 @@ def init_db_command():
                         continue
                     title = match.group(2).strip()
                     album_id = db.execute(
-                        "INSERT INTO photo_albums (title, event_date) VALUES (?, ?) "
-                        "RETURNING id",
+                        "INSERT INTO photo_albums (title, event_date) VALUES (?, ?)",
                         (title, event_date),
-                    ).fetchone()["id"]
+                    ).lastrowid
                     for image_path in event_dir.iterdir():
                         if (
                             not image_path.is_file()
@@ -883,124 +875,6 @@ def init_db_command():
     )
 
 
-@app.cli.command("migrate-sqlite")
-@click.option(
-    "--source",
-    "source_path",
-    type=click.Path(exists=True, dir_okay=False),
-    default=app.config["LEGACY_SQLITE_PATH"],
-    show_default=True,
-)
-def migrate_sqlite_command(source_path):
-    """Copy existing SQLite accounts and content to DATABASE_URL."""
-    source_path = Path(source_path).resolve()
-    engine = database.get_engine()
-    if engine.dialect.name == "sqlite":
-        target_path = Path(engine.url.database).resolve()
-        if source_path == target_path:
-            raise click.ClickException(
-                "來源與目標都是同一個 SQLite 檔案；請先設定 PostgreSQL DATABASE_URL。"
-            )
-
-    try:
-        source = sqlite3.connect(source_path)
-        source.row_factory = sqlite3.Row
-    except sqlite3.Error as error:
-        raise click.ClickException(f"無法開啟 SQLite 資料庫：{error}") from error
-
-    tables = ("admins", "activities", "tips", "photo_albums", "photos", "settings")
-    fields = {
-        "admins": ("id", "username", "password_hash", "created_at"),
-        "activities": ("id", "title", "event_date", "content"),
-        "tips": ("id", "title", "category", "content"),
-        "photo_albums": ("id", "title", "event_date"),
-        "photos": (
-            "id",
-            "album_id",
-            "filename",
-            "original_filename",
-            "caption",
-        ),
-        "settings": ("key", "value"),
-    }
-    try:
-        available_tables = {
-            row["name"]
-            for row in source.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            )
-        }
-        missing_tables = set(tables) - available_tables
-        if missing_tables:
-            raise click.ClickException(
-                "SQLite 資料庫缺少必要資料表：" + ", ".join(sorted(missing_tables))
-            )
-
-        source_rows = {
-            table: source.execute(f"SELECT * FROM {table}").fetchall()
-            for table in tables
-        }
-        target = database.get_db()
-        existing_rows = sum(
-            target.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-            for table in tables
-        )
-        if existing_rows or database.content_is_imported(target):
-            raise click.ClickException(
-                "PostgreSQL 目標資料庫不是空的；為避免重複或覆寫，已取消搬移。"
-            )
-
-        with target:
-            for table in tables:
-                if not source_rows[table]:
-                    continue
-                available_fields = [
-                    field
-                    for field in fields[table]
-                    if field in source_rows[table][0].keys()
-                ]
-                columns = ", ".join(available_fields)
-                placeholders = ", ".join("?" for _ in available_fields)
-                values = [
-                    tuple(row[field] for field in available_fields)
-                    for row in source_rows[table]
-                ]
-                target.executemany(
-                    f"INSERT INTO {table} ({columns}) VALUES ({placeholders})",
-                    values,
-                )
-
-            imported = any(
-                source_rows[table]
-                for table in ("activities", "tips", "photo_albums", "photos")
-            )
-            imported = imported or any(
-                row["key"] == "content_imported" and row["value"] == "1"
-                for row in source_rows["settings"]
-            )
-            if imported:
-                database.mark_content_imported(target)
-
-            if engine.dialect.name == "postgresql":
-                for table in ("admins", "activities", "tips", "photo_albums", "photos"):
-                    target.execute(
-                        "SELECT setval("
-                        f"pg_get_serial_sequence('{table}', 'id'), "
-                        f"COALESCE((SELECT MAX(id) FROM {table}), 1), "
-                        f"EXISTS(SELECT 1 FROM {table}))"
-                    )
-    except sqlite3.Error as error:
-        raise click.ClickException(f"讀取 SQLite 資料失敗：{error}") from error
-    finally:
-        source.close()
-
-    click.echo(
-        "已搬移 SQLite 資料："
-        + "、".join(f"{len(source_rows[table])} 筆 {table}" for table in tables)
-        + "。照片檔案本身請保留在 PHOTO_UPLOAD_DIR。"
-    )
-
-
 @app.cli.command("create-admin")
 def create_admin_command():
     """Create an individual administrator account."""
@@ -1018,7 +892,7 @@ def create_admin_command():
                 "INSERT INTO admins (username, password_hash) VALUES (?, ?)",
                 (username, generate_password_hash(password)),
             )
-    except IntegrityError as error:
+    except sqlite3.IntegrityError as error:
         raise click.ClickException("此管理者帳號已存在。") from error
     click.echo(f"已建立管理者帳號：{username}")
 
